@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b2a20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="חובות פוקר">
+<title>חובות פוקר</title>
+<style>
+:root{--bg:#0b2a20;--card:#113629;--card2:#164431;--line:#2a5e4a;--txt:#eef6f1;--mut:#9cc0b0;--gold:#f2c14e;--red:#ff7676;--green:#5ee38f;--blue:#7dd3fc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:radial-gradient(circle at 50% -10%,#1a5c42,var(--bg) 55%) fixed;color:var(--txt);min-height:100vh;padding-bottom:40px}
+.wrap{max-width:640px;margin:0 auto;padding:12px 14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 10px}
+h1{margin:0;font-size:22px;letter-spacing:.3px}
+h1 span{color:var(--gold)}
+.who{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--txt);cursor:pointer}
+.mode{font-size:12px;color:var(--mut);margin:-4px 0 10px}
+.mode.local{color:var(--gold)}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;position:relative}
+nav button.on{background:var(--gold);color:#1b1b1b;border-color:var(--gold);font-weight:700}
+.badge{position:absolute;top:-5px;left:-5px;background:var(--red);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:16px;color:var(--gold)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.stat .l{font-size:13px;color:var(--mut)}
+.stat .v{font-size:24px;font-weight:800;margin-top:4px}
+.stat.net{grid-column:1/-1}
+.stat .v,.row .amt,.debt .amt{direction:ltr;unicode-bidi:isolate}
+.pos{color:var(--green)}.neg{color:var(--red)}.zero{color:var(--mut)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .t{flex:1;min-width:0}
+.row .main{font-size:15px}
+.row .sub{font-size:12px;color:var(--mut);margin-top:3px}
+.row .amt{font-weight:800;font-size:17px;white-space:nowrap}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+button.b{border:0;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer;font-weight:600}
+.b.ok{background:var(--green);color:#0b2a20}
+.b.gold{background:var(--gold);color:#1b1b1b}
+.b.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.b.danger{background:transparent;color:var(--red);border:1px solid #7a3a3a}
+.b.full{width:100%;padding:12px;font-size:16px}
+.debt{padding:12px 0;border-top:1px solid var(--line)}
+.debt:first-of-type{border-top:0}
+.debt .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.note{font-size:13px;color:var(--blue);margin-top:3px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 5px}
+input,select{width:100%;background:#0c2b20;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;font-family:inherit}
+input:focus,select:focus{outline:2px solid var(--gold);border-color:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{color:var(--mut);text-align:center;padding:14px 0;font-size:14px}
+.req{background:#2a2410;border:1px solid #6b5a1f;border-radius:12px;padding:12px;margin-top:8px}
+.req:first-of-type{margin-top:0}
+.hint{font-size:13px;color:var(--mut);line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:16px;cursor:pointer;color:var(--txt)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;opacity:0;transition:.25s;pointer-events:none;max-width:90%}
+.toast.show{opacity:1}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.open{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:640px;padding:18px 16px 24px;max-height:90vh;overflow:auto}
+.sheet h3{margin:0 0 6px;color:var(--gold)}
+.explain{background:#0c2b20;border-radius:10px;padding:10px;font-size:14px;line-height:1.6;margin-top:12px}
+.radio{display:flex;gap:8px;align-items:flex-start;background:#0c2b20;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;cursor:pointer;font-size:14px;color:var(--txt)}
+.radio input{width:auto;margin-top:3px}
+.hist{font-size:13px;padding:8px 0;border-top:1px solid var(--line)}
+.hist:first-of-type{border-top:0}
+.hist .d{color:var(--mut);font-size:12px}
+.arrow{color:var(--gold);font-weight:800;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>♠ חובות <span>פוקר</span></h1>
+    <button class="who" id="whoBtn" style="display:none"></button>
+  </header>
+  <div class="mode" id="mode"></div>
+  <nav id="nav"></nav>
+  <main id="app"><div class="empty">טוען…</div></main>
+</div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== הגדרות ===== */
+const API = '/api/state';
+const LS_DATA = 'pokerDebts.data', LS_ME = 'pokerDebts.me';
+
+let state = empty(), ver = 0, mode = null, tab = 'mine', filterP = '';
+let me = lsGet(LS_ME) || '';
+
+/* ===== עזרים ===== */
+function empty(){ return {players:[], debts:[], transfers:[], history:[]}; }
+function normalize(d){ d = d || {}; return {players:d.players||[], debts:d.debts||[], transfers:d.transfers||[], history:d.history||[]}; }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function r2(n){ return Math.round(n*100)/100; }
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtDate(s){ if(!s) return ''; const [y,m,d]=s.split('-'); return d+'/'+m+'/'+y; }
+function ago(s){ const n=Math.round((new Date(today())-new Date(s))/864e5); return n<=0?'היום':n===1?'אתמול':'לפני '+n+' ימים'; }
+function money(n){ return '₪' + Number(r2(n)).toLocaleString('he-IL',{maximumFractionDigits:2}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2600); }
+function nm(p){ return p===me ? 'אתה' : esc(p); }
+function toName(p){ return p===me ? 'לך' : 'ל' + esc(p); }
+
+/* ===== שמירה וטעינה ===== */
+async function load(silent){
+  try{
+    const r = await fetch(API, {cache:'no-store'});
+    if(!r.ok) throw 0;
+    const j = await r.json();
+    if(typeof j.v !== 'number') throw 0;
+    const changed = mode!=='remote' || j.v!==ver;
+    mode = 'remote'; ver = j.v; state = normalize(j.data);
+    if(changed || !silent) render();
+  }catch(e){
+    if(mode === 'remote'){ if(!silent) toast('אין חיבור לשרת'); return; }
+    mode = 'local';
+    try{ state = normalize(JSON.parse(lsGet(LS_DATA)||'null')); }catch(_){ state = empty(); }
+    render();
+  }
+}
+
+// fn מקבל עותק של המצב, משנה אותו, ומחזיר הודעת שגיאה אם צריך לבטל
+async function commit(fn, okMsg){
+  if(mode === 'local'){
+    const d = clone(state); const err = fn(d);
+    if(err){ toast(err); return false; }
+    state = d; lsSet(LS_DATA, JSON.stringify(d)); render(); if(okMsg) toast(okMsg); return true;
+  }
+  for(let i=0;i<4;i++){
+    const d = clone(state); const err = fn(d);
+    if(err){ toast(err); return false; }
+    try{
+      const r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({baseV:ver, data:d})});
+      const j = await r.json();
+      if(r.ok){ ver = j.v; state = d; render(); if(okMsg) toast(okMsg); return true; }
+      if(r.status === 409){ ver = j.v; state = normalize(j.data); continue; }
+      toast(j.error || 'שגיאה בשמירה'); return false;
+    }catch(e){ toast('שגיאת חיבור – נסה שוב'); return false; }
+  }
+  toast('מישהו אחר עדכן בדיוק עכשיו – נסה שוב'); return false;
+}
+
+/* ===== לוגיקת חובות ===== */
+function log(d, text){ d.history.unshift({id:uid(), at:new Date().toISOString(), by:me, text}); if(d.history.length>300) d.history.length=300; }
+
+// רושם ש-debtor חייב ל-creditor סכום, ומקזז קודם חובות בכיוון ההפוך (הישנים קודם)
+function addOwed(d, debtor, creditor, amt, date, note){
+  let left = r2(amt);
+  const opp = d.debts.filter(x=>x.from===creditor && x.to===debtor).sort((a,b)=>a.date.localeCompare(b.date));
+  for(const x of opp){
+    if(left <= 0) break;
+    const take = Math.min(x.amount, left);
+    x.amount = r2(x.amount - take); left = r2(left - take);
+    log(d, `קיזוז אוטומטי ${money(take)} בין ${creditor} ל${debtor}`);
+  }
+  d.debts = d.debts.filter(x=>x.amount > 0.004);
+  if(left > 0) d.debts.push({id:uid(), from:debtor, to:creditor, amount:left, date:date||today(), note:note||'', createdBy:me});
+}
+
+function sumOwed(from, to){ return r2(state.debts.filter(x=>x.from===from && x.to===to).reduce((s,x)=>s+x.amount,0)); }
+function involved(p){ return state.debts.some(x=>x.from===p||x.to===p) || state.transfers.some(t=>t.newPerson===p||t.requestedBy===p); }
+
+function settlement(){
+  const bal = {};
+  state.players.forEach(p=>bal[p]=0);
+  state.debts.forEach(x=>{ bal[x.from]=(bal[x.from]||0)-x.amount; bal[x.to]=(bal[x.to]||0)+x.amount; });
+  const dr = Object.entries(bal).filter(([,v])=>v<-0.004).map(([p,v])=>({p,v:-v})).sort((a,b)=>b.v-a.v);
+  const cr = Object.entries(bal).filter(([,v])=>v>0.004).map(([p,v])=>({p,v})).sort((a,b)=>b.v-a.v);
+  const out = []; let i=0,j=0;
+  while(i<dr.length && j<cr.length){
+    const t = Math.min(dr[i].v, cr[j].v);
+    out.push({from:dr[i].p, to:cr[j].p, amount:r2(t)});
+    dr[i].v -= t; cr[j].v -= t;
+    if(dr[i].v < 0.005) i++;
+    if(cr[j].v < 0.005) j++;
+  }
+  return {bal, out};
+}
+
+/* ===== פעולות ===== */
+function actAddPlayer(name){
+  name = (name||'').trim().replace(/\s+/g,' ');
+  if(!name) return toast('צריך שם');
+  if(name.length > 20) return toast('שם ארוך מדי');
+  commit(d=>{
+    if(d.players.includes(name)) return 'השם כבר קיים';
+    d.players.push(name); log(d, `${name} נוסף לקבוצה`);
+  }, `${name} נוסף`).then(ok=>{ if(ok && !me){ setMe(name); } });
+}
+function actRemovePlayer(name){
+  if(involved(name)) return toast('אי אפשר למחוק שחקן שיש לו חובות פתוחים');
+  confirmBox(`למחוק את ${esc(name)} מהקבוצה?`, 'מחק', ()=>commit(d=>{
+    d.players = d.players.filter(p=>p!==name); log(d, `${name} הוסר מהקבוצה`);
+  }, 'נמחק'));
+}
+function actAddDebt(){
+  const from = val('fFrom'), to = val('fTo'), amt = r2(parseFloat(val('fAmt'))), date = val('fDate') || today(), note = val('fNote').trim();
+  if(!from || !to) return toast('בחר מי חייב ולמי');
+  if(from === to) return toast('אי אפשר להיות חייב לעצמך');
+  if(!(amt > 0)) return toast('סכום לא תקין');
+  commit(d=>{
+    addOwed(d, from, to, amt, date, note);
+    log(d, `נרשם חוב: ${from} חייב ל${to} ${money(amt)} (מתאריך ${fmtDate(date)})${note?' – '+note:''}`);
+  }, 'החוב נרשם').then(ok=>{ if(ok){ ['fAmt','fNote'].forEach(id=>{const e=document.getElementById(id); if(e) e.value='';}); } });
+}
+function actPay(id){
+  const x = state.debts.find(q=>q.id===id); if(!x) return;
+  confirmBox(`לסמן כשולם ולמחוק את החוב?<br><b>${esc(x.from)}</b> חייב ל<b>${esc(x.to)}</b> ${money(x.amount)}<br><span class="hint">מתאריך ${fmtDate(x.date)}</span>`, '✓ שולם', ()=>commit(d=>{
+    const k = d.debts.find(q=>q.id===id); if(!k) return 'החוב כבר לא קיים';
+    d.debts = d.debts.filter(q=>q.id!==id);
+    d.transfers = d.transfers.filter(t=>t.debtId!==id);
+    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)})`);
+  }, 'החוב סומן כשולם'));
+}
+function actRequestTransfer(debtId){
+  const x = state.debts.find(q=>q.id===debtId); if(!x) return;
+  const kind = (document.querySelector('input[name="tKind"]:checked')||{}).value;
+  const np = val('tPerson'), amt = r2(parseFloat(val('tAmt')));
+  if(!kind) return toast('בחר סוג העברה');
+  if(!np) return toast('בחר למי להעביר');
+  if(!(amt>0) || amt > x.amount + 0.004) return toast('סכום לא תקין');
+  closeModal();
+  commit(d=>{
+    if(!d.debts.find(q=>q.id===debtId)) return 'החוב כבר לא קיים';
+    d.transfers.push({id:uid(), debtId, kind, newPerson:np, amount:amt, requestedBy:me, date:today(), from:x.from, to:x.to});
+    log(d, `${me} ביקש להעביר ${money(amt)} מהחוב של ${x.from} ל${x.to} – ממתין לאישור של ${np}`);
+  }, `נשלחה בקשה לאישור של ${np}`);
+}
+function actApprove(tid){
+  commit(d=>{
+    const t = d.transfers.find(q=>q.id===tid); if(!t) return 'הבקשה כבר לא קיימת';
+    const D = d.debts.find(q=>q.id===t.debtId);
+    if(!D || D.amount + 0.004 < t.amount) return 'החוב השתנה מאז הבקשה – אפשר לדחות אותה';
+    D.amount = r2(D.amount - t.amount);
+    d.debts = d.debts.filter(q=>q.amount > 0.004);
+    if(t.kind === 'creditor'){
+      // X חייב ל-A  ←  X חייב ל-B, ו-B חייב ל-A
+      const X=D.from, A=D.to, B=t.newPerson;
+      addOwed(d, X, B, t.amount, D.date, `הועבר מ${A}`);
+      addOwed(d, B, A, t.amount, today(), `תמורת החוב של ${X} שהועבר`);
+      log(d, `${B} אישר: ${X} ישלם ל${B} ${money(t.amount)} במקום ל${A}`);
+    }else{
+      // A חייב ל-B  ←  C חייב ל-B, ו-A חייב ל-C
+      const A=D.from, B=D.to, C=t.newPerson;
+      addOwed(d, C, B, t.amount, D.date, `נלקח מ${A}`);
+      addOwed(d, A, C, t.amount, today(), `תמורת החוב ל${B} ש${C} לקח`);
+      log(d, `${C} אישר: ${C} ישלם ל${B} ${money(t.amount)} במקום ${A}`);
+    }
+    d.transfers = d.transfers.filter(q=>q.id!==tid);
+    // בקשות אחרות על אותו חוב שכבר לא מתאימות
+    d.transfers = d.transfers.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && k.amount + 0.004 >= q.amount; });
+  }, 'ההעברה אושרה');
+}
+function actReject(tid, cancel){
+  commit(d=>{
+    const t = d.transfers.find(q=>q.id===tid); if(!t) return 'הבקשה כבר לא קיימת';
+    d.transfers = d.transfers.filter(q=>q.id!==tid);
+    log(d, cancel ? `${me} ביטל בקשת העברה (${money(t.amount)})` : `${me} דחה בקשת העברה מ${t.requestedBy} (${money(t.amount)})`);
+  }, cancel ? 'הבקשה בוטלה' : 'הבקשה נדחתה');
+}
+function setMe(p){ me = p; lsSet(LS_ME, p); closeModal(); render(); }
+
+/* ===== מודאלים ===== */
+function openModal(html){ document.getElementById('sheet').innerHTML = html; document.getElementById('modal').classList.add('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
+let confirmCb = null;
+function confirmBox(html, okText, cb){
+  confirmCb = cb;
+  openModal(`<h3>אישור</h3><div style="line-height:1.7;margin:8px 0 16px">${html}</div>
+    <div class="grid2"><button class="b ok full" data-act="confirmYes">${okText}</button><button class="b ghost full" data-act="close">ביטול</button></div>`);
+}
+function pickMe(){
+  openModal(`<h3>מי אתה?</h3><p class="hint">הבחירה נשמרת במכשיר הזה בלבד, כדי להראות לך מה אתה חייב ומה חייבים לך.</p>
+    <div class="chips">${state.players.map(p=>`<button class="chip" data-act="setMe" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    ${state.players.length?'':'<p class="hint">עדיין אין שחקנים – הוסף את עצמך בלשונית "שחקנים".</p>'}`);
+}
+function transferModal(debtId){
+  const x = state.debts.find(q=>q.id===debtId); if(!x) return;
+  const others = state.players.filter(p=>p!==x.from && p!==x.to);
+  if(!others.length) return toast('צריך שחקן שלישי כדי להעביר חוב');
+  const iCred = me===x.to, iDebt = me===x.from;
+  const defKind = iDebt ? 'debtor' : 'creditor';
+  openModal(`<h3>העברת חוב</h3>
+    <div class="hint"><b>${esc(x.from)}</b> חייב ל<b>${esc(x.to)}</b> ${money(x.amount)} · מתאריך ${fmtDate(x.date)}</div>
+    <label class="radio"><input type="radio" name="tKind" value="creditor" ${defKind==='creditor'?'checked':''}>
+      <span><b>${esc(x.from)}</b> ישלם למישהו אחר במקום ל${esc(x.to)}<br><span class="hint">למשל: ${iCred?'אתה חייב':esc(x.to)+' חייב'} למישהו, ו${esc(x.from)} ישלם לו ישירות</span></span></label>
+    <label class="radio"><input type="radio" name="tKind" value="debtor" ${defKind==='debtor'?'checked':''}>
+      <span>מישהו אחר ישלם ל<b>${esc(x.to)}</b> במקום ${esc(x.from)}<br><span class="hint">למשל: מישהו ש${iDebt?'חייב לך':'חייב ל'+esc(x.from)} ייקח על עצמו את החוב</span></span></label>
+    <div class="grid2">
+      <div><label>למי להעביר</label><select id="tPerson" data-act="tUpd">${others.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+      <div><label>סכום</label><input id="tAmt" type="number" inputmode="decimal" min="1" max="${x.amount}" value="${x.amount}" data-act="tUpd"></div>
+    </div>
+    <div class="explain" id="tExplain"></div>
+    <div class="grid2" style="margin-top:14px"><button class="b gold full" data-act="sendTransfer" data-id="${x.id}">שלח לאישור</button><button class="b ghost full" data-act="close">ביטול</button></div>`);
+  document.querySelectorAll('input[name="tKind"]').forEach(r=>r.addEventListener('change',()=>tExplain(x)));
+  document.getElementById('tPerson').addEventListener('change',()=>tExplain(x));
+  document.getElementById('tAmt').addEventListener('input',()=>tExplain(x));
+  tExplain(x);
+}
+function tExplain(x){
+  const kind = (document.querySelector('input[name="tKind"]:checked')||{}).value;
+  const p = val('tPerson'), a = money(parseFloat(val('tAmt'))||0);
+  const X=esc(x.from), A=esc(x.to), P=esc(p);
+  const html = kind==='creditor'
+    ? `אחרי האישור:<br>• <b>${X}</b> חייב ל<b>${P}</b> ${a} (התאריך המקורי נשמר)<br>• <b>${P}</b> חייב ל<b>${A}</b> ${a} – ואם ${A} חייב ל${P}, זה מתקזז אוטומטית<br><span style="color:var(--gold)">נדרש אישור של ${P}</span>`
+    : `אחרי האישור:<br>• <b>${P}</b> חייב ל<b>${A}</b> ${a} (התאריך המקורי נשמר)<br>• <b>${X}</b> חייב ל<b>${P}</b> ${a} – ואם ${P} חייב ל${X}, זה מתקזז אוטומטית<br><span style="color:var(--gold)">נדרש אישור של ${P}</span>`;
+  document.getElementById('tExplain').innerHTML = html;
+}
+function val(id){ const e=document.getElementById(id); return e ? e.value : ''; }
+
+/* ===== תצוגה ===== */
+function debtHTML(x){
+  const pend = state.transfers.filter(t=>t.debtId===x.id);
+  const mine = x.from===me || x.to===me;
+  return `<div class="debt">
+    <div class="top"><div class="main"><b>${nm(x.from)}</b> ${x.from===me?'חייב':'חייב'} <b>${toName(x.to)}</b></div><div class="amt ${x.to===me?'pos':x.from===me?'neg':''}">${money(x.amount)}</div></div>
+    <div class="sub hint">מתאריך ${fmtDate(x.date)} · ${ago(x.date)}</div>
+    ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
+    ${pend.map(t=>`<div class="sub" style="color:var(--gold)">⏳ ממתין לאישור של ${esc(t.newPerson)} להעברת ${money(t.amount)}</div>`).join('')}
+    <div class="acts">
+      <button class="b ok" data-act="pay" data-id="${x.id}">✓ שולם</button>
+      ${mine?`<button class="b ghost" data-act="transfer" data-id="${x.id}">⇄ העבר חוב</button>`:''}
+    </div></div>`;
+}
+function reqText(t){
+  const X=esc(t.from), A=esc(t.to), P=t.newPerson===me?'אתה':esc(t.newPerson);
+  return t.kind==='creditor'
+    ? `<b>${X}</b> ישלם ל<b>${t.newPerson===me?'ך':esc(t.newPerson)}</b> ${money(t.amount)} במקום ל${A}, ו${P} ${t.newPerson===me?'תהיה חייב':'יהיה חייב'} ל${A} ${money(t.amount)} (מתקזז עם חובות קיימים)`
+    : `<b>${P}</b> ${t.newPerson===me?'תשלם':'ישלם'} ל<b>${A}</b> ${money(t.amount)} במקום ${X}, ו${X} ${t.newPerson===me?'יהיה חייב לך':'יהיה חייב ל'+esc(t.newPerson)} ${money(t.amount)} (מתקזז עם חובות קיימים)`;
+}
+
+function viewMine(){
+  const owedToMe = r2(state.debts.filter(x=>x.to===me).reduce((s,x)=>s+x.amount,0));
+  const iOwe = r2(state.debts.filter(x=>x.from===me).reduce((s,x)=>s+x.amount,0));
+  const net = r2(owedToMe - iOwe);
+  const incoming = state.transfers.filter(t=>t.newPerson===me);
+  const outgoing = state.transfers.filter(t=>t.requestedBy===me);
+  const people = state.players.filter(p=>p!==me).map(p=>({p, n:r2(sumOwed(p,me)-sumOwed(me,p))})).filter(o=>Math.abs(o.n)>0.004).sort((a,b)=>b.n-a.n);
+  const myDebts = state.debts.filter(x=>x.from===me||x.to===me).sort((a,b)=>a.date.localeCompare(b.date));
+  return `
+  <div class="stats">
+    <div class="stat"><div class="l">חייבים לי</div><div class="v pos">${money(owedToMe)}</div></div>
+    <div class="stat"><div class="l">אני חייב</div><div class="v neg">${money(iOwe)}</div></div>
+    <div class="stat net"><div class="l">מאזן כולל</div><div class="v ${net>0?'pos':net<0?'neg':'zero'}">${net>0?'+':''}${money(net)}</div></div>
+  </div>
+  ${incoming.length?`<div class="card"><h2>🔔 ממתין לאישור שלך</h2>${incoming.map(t=>`<div class="req"><div class="hint" style="color:var(--txt)">${esc(t.requestedBy)} מבקש להעביר חוב:</div><div style="margin-top:6px;line-height:1.6">${reqText(t)}</div>
+     <div class="acts"><button class="b ok" data-act="approve" data-id="${t.id}">אשר</button><button class="b danger" data-act="reject" data-id="${t.id}">דחה</button></div></div>`).join('')}</div>`:''}
+  ${outgoing.length?`<div class="card"><h2>בקשות ששלחתי</h2>${outgoing.map(t=>`<div class="req"><div style="line-height:1.6">${reqText(t)}</div><div class="hint">ממתין ל${esc(t.newPerson)} · ${fmtDate(t.date)}</div>
+     <div class="acts"><button class="b ghost" data-act="cancelReq" data-id="${t.id}">בטל בקשה</button></div></div>`).join('')}</div>`:''}
+  <div class="card"><h2>מול כל אחד</h2>
+    ${people.length?people.map(o=>`<div class="row"><div class="t"><div class="main">${o.n>0?`<b>${esc(o.p)}</b> חייב לך`:`אתה חייב ל<b>${esc(o.p)}</b>`}</div></div><div class="amt ${o.n>0?'pos':'neg'}">${money(Math.abs(o.n))}</div></div>`).join(''):'<div class="empty">אין חובות פתוחים 🎉</div>'}
+  </div>
+  ${myDebts.length?`<div class="card"><h2>הפירוט שלי</h2>${myDebts.map(debtHTML).join('')}</div>`:''}`;
+}
+function viewAll(){
+  const list = state.debts.filter(x=>!filterP || x.from===filterP || x.to===filterP).sort((a,b)=>a.date.localeCompare(b.date));
+  const total = r2(list.reduce((s,x)=>s+x.amount,0));
+  const pend = state.transfers;
+  return `<div class="card"><label style="margin-top:0">סינון לפי שחקן</label>
+    <select id="filterP" data-act="filter"><option value="">כולם</option>${state.players.map(p=>`<option ${p===filterP?'selected':''} value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+  ${pend.length?`<div class="card"><h2>העברות שממתינות לאישור</h2>${pend.map(t=>`<div class="req"><div style="line-height:1.6">${reqText(t)}</div><div class="hint">ביקש: ${esc(t.requestedBy)} · ממתין ל${esc(t.newPerson)}</div></div>`).join('')}</div>`:''}
+  <div class="card"><h2>כל החובות הפתוחים · ${money(total)}</h2>${list.length?list.map(debtHTML).join(''):'<div class="empty">אין חובות פתוחים</div>'}</div>`;
+}
+function viewAdd(){
+  if(state.players.length < 2) return `<div class="card"><div class="empty">צריך לפחות 2 שחקנים. הוסף בלשונית "שחקנים".</div></div>`;
+  const opts = sel => state.players.map(p=>`<option value="${esc(p)}" ${p===sel?'selected':''}>${esc(p)}${p===me?' (אני)':''}</option>`).join('');
+  return `<div class="card"><h2>רישום חוב חדש</h2>
+    <div class="grid2">
+      <div><label>מי חייב</label><select id="fFrom" data-keep><option value="">בחר…</option>${opts('')}</select></div>
+      <div><label>למי</label><select id="fTo" data-keep><option value="">בחר…</option>${opts('')}</select></div>
+    </div>
+    <div class="grid2">
+      <div><label>סכום (₪)</label><input id="fAmt" type="number" inputmode="decimal" min="1" placeholder="100" data-keep></div>
+      <div><label>מתאריך</label><input id="fDate" type="date" value="${today()}" data-keep></div>
+    </div>
+    <label>הערה (לא חובה)</label><input id="fNote" maxlength="80" placeholder="למשל: ערב פוקר אצל טל" data-keep>
+    <div class="acts" style="margin-top:10px">
+      <button class="b ghost" data-act="quick" data-k="iOwe">אני חייב</button>
+      <button class="b ghost" data-act="quick" data-k="owesMe">חייבים לי</button>
+    </div>
+    <button class="b gold full" style="margin-top:14px" data-act="addDebt">רשום חוב</button>
+    <p class="hint" style="margin-top:10px">אם כבר יש חוב בכיוון ההפוך בין אותם שניים – הוא מתקזז אוטומטית.</p></div>`;
+}
+function viewSettle(){
+  const {bal, out} = settlement();
+  const rows = Object.entries(bal).filter(([,v])=>Math.abs(v)>0.004).sort((a,b)=>b[1]-a[1]);
+  return `<div class="card"><h2>סגירת חשבון חכמה</h2>
+    <p class="hint">מספר ההעברות הכי קטן שסוגר את כל החובות בקבוצה. זו רק הצעה – כדי לבצע, אפשר לסמן חובות כשולמו או להעביר חובות באישור.</p>
+    ${out.length?out.map(o=>`<div class="row"><div class="t main"><b>${nm(o.from)}</b><span class="arrow">←</span>${o.to===me?'לך':'ל<b>'+esc(o.to)+'</b>'}</div><div class="amt">${money(o.amount)}</div></div>`).join(''):'<div class="empty">הכול סגור 🎉</div>'}
+  </div>
+  <div class="card"><h2>מאזן לכל שחקן</h2>${rows.length?rows.map(([p,v])=>`<div class="row"><div class="t main">${esc(p)}${p===me?' (אני)':''}</div><div class="amt ${v>0?'pos':'neg'}">${v>0?'+':''}${money(v)}</div></div>`).join(''):'<div class="empty">אין חובות</div>'}</div>`;
+}
+function viewPlayers(){
+  return `<div class="card"><h2>הוספת שחקן</h2>
+    <div style="display:flex;gap:8px"><input id="pName" maxlength="20" placeholder="שם" data-keep><button class="b gold" data-act="addPlayer">הוסף</button></div></div>
+  <div class="card"><h2>שחקנים בקבוצה (${state.players.length})</h2>
+    ${state.players.length?state.players.map(p=>`<div class="row"><div class="t main">${esc(p)}${p===me?' <span class="hint">(אני)</span>':''}</div>
+      <div style="display:flex;gap:6px">${p!==me?`<button class="b ghost" data-act="setMe" data-p="${esc(p)}">זה אני</button>`:''}<button class="b danger" data-act="removePlayer" data-p="${esc(p)}">מחק</button></div></div>`).join(''):'<div class="empty">אין עדיין שחקנים</div>'}
+  </div>`;
+}
+function viewHistory(){
+  return `<div class="card"><h2>היסטוריה</h2>${state.history.length?state.history.slice(0,150).map(h=>{const d=new Date(h.at);return `<div class="hist">${esc(h.text)}<div class="d">${d.toLocaleDateString('he-IL')} ${d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}${h.by?' · '+esc(h.by):''}</div></div>`}).join(''):'<div class="empty">אין עדיין פעולות</div>'}</div>`;
+}
+
+function render(){
+  const modeEl = document.getElementById('mode');
+  modeEl.className = 'mode' + (mode==='local'?' local':'');
+  modeEl.textContent = mode==='remote' ? '● מסונכרן עם כל החברים' : '● מצב מקומי – הנתונים נשמרים רק במכשיר הזה';
+  const who = document.getElementById('whoBtn');
+  if(me && !state.players.includes(me)){ me=''; }
+  who.style.display = state.players.length ? '' : 'none';
+  who.textContent = me ? '👤 ' + me : 'מי אני?';
+
+  const pendingMe = state.transfers.filter(t=>t.newPerson===me).length;
+  const tabs = me
+    ? [['mine','שלי',pendingMe],['all','כל החובות'],['add','➕ חוב חדש'],['settle','סגירת חשבון'],['players','שחקנים'],['history','היסטוריה']]
+    : [['players','שחקנים'],['all','כל החובות'],['history','היסטוריה']];
+  if(!tabs.some(t=>t[0]===tab)) tab = tabs[0][0];
+  document.getElementById('nav').innerHTML = tabs.map(([k,l,b])=>`<button class="${k===tab?'on':''}" data-act="tab" data-k="${k}">${l}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
+
+  // שמירת ערכים בטפסים בזמן רענון
+  const kept = {}; document.querySelectorAll('[data-keep]').forEach(e=>kept[e.id]=e.value);
+  const app = document.getElementById('app');
+  let html = '';
+  if(!me && state.players.length) html += `<div class="card"><h2>ברוך הבא!</h2><p class="hint">בחר מי אתה כדי לראות כמה אתה חייב וכמה חייבים לך.</p><button class="b gold full" data-act="pickMe">בחר את השם שלי</button></div>`;
+  if(!state.players.length) html += `<div class="card"><h2>בואו נתחיל</h2><p class="hint">הוסף את השם שלך ואת שמות החברים. אחר כך כל אחד בוחר "זה אני" בטלפון שלו.</p></div>`;
+  html += ({mine:viewMine, all:viewAll, add:viewAdd, settle:viewSettle, players:viewPlayers, history:viewHistory})[tab]();
+  app.innerHTML = html;
+  Object.entries(kept).forEach(([id,v])=>{ const e=document.getElementById(id); if(e && v!=='') e.value=v; });
+}
+
+/* ===== אירועים ===== */
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  const a = el.dataset.act, id = el.dataset.id, p = el.dataset.p;
+  if(el.tagName==='SELECT' || el.tagName==='INPUT') return;
+  if(a==='tab'){ tab = el.dataset.k; render(); window.scrollTo(0,0); }
+  else if(a==='close') closeModal();
+  else if(a==='confirmYes'){ const cb=confirmCb; confirmCb=null; closeModal(); if(cb) cb(); }
+  else if(a==='pickMe') pickMe();
+  else if(a==='setMe') setMe(p);
+  else if(a==='addPlayer') actAddPlayer(val('pName')), document.getElementById('pName').value='';
+  else if(a==='removePlayer') actRemovePlayer(p);
+  else if(a==='addDebt') actAddDebt();
+  else if(a==='quick'){ const k=el.dataset.k; document.getElementById(k==='iOwe'?'fFrom':'fTo').value=me; const o=document.getElementById(k==='iOwe'?'fTo':'fFrom'); if(o.value===me) o.value=''; }
+  else if(a==='pay') actPay(id);
+  else if(a==='transfer') transferModal(id);
+  else if(a==='sendTransfer') actRequestTransfer(id);
+  else if(a==='approve') actApprove(id);
+  else if(a==='reject') actReject(id,false);
+  else if(a==='cancelReq') actReject(id,true);
+});
+document.addEventListener('change', e=>{ if(e.target.id==='filterP'){ filterP = e.target.value; render(); } });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='pName'){ actAddPlayer(e.target.value); e.target.value=''; } });
+document.getElementById('whoBtn').addEventListener('click', pickMe);
+
+load();
+setInterval(()=>{ if(mode==='remote' && document.visibilityState==='visible' && !document.getElementById('modal').classList.contains('open')) load(true); }, 10000);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && mode==='remote') load(true); });
+</script>
+</body>
+</html>

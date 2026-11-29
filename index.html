@@ -97,8 +97,8 @@ let state = empty(), ver = 0, mode = null, tab = 'mine', filterP = '';
 let me = lsGet(LS_ME) || '';
 
 /* ===== עזרים ===== */
-function empty(){ return {players:[], debts:[], transfers:[], history:[]}; }
-function normalize(d){ d = d || {}; return {players:d.players||[], debts:d.debts||[], transfers:d.transfers||[], history:d.history||[]}; }
+function empty(){ return {players:[], debts:[], transfers:[], payments:[], history:[]}; }
+function normalize(d){ d = d || {}; return {players:d.players||[], debts:d.debts||[], transfers:d.transfers||[], payments:d.payments||[], history:d.history||[]}; }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -215,14 +215,49 @@ function actAddDebt(){
     log(d, `נרשם חוב: ${from} חייב ל${to} ${money(amt)} (מתאריך ${fmtDate(date)})${note?' – '+note:''}`);
   }, 'החוב נרשם').then(ok=>{ if(ok){ ['fAmt','fNote'].forEach(id=>{const e=document.getElementById(id); if(e) e.value='';}); } });
 }
+// ניקוי בקשות שכבר לא מתאימות לחובות הקיימים
+function cleanup(d){
+  d.transfers = d.transfers.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && k.amount + 0.004 >= q.amount; });
+  d.payments = d.payments.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && Math.abs(k.amount - q.amount) < 0.005; });
+}
+// רק מי שמקבל את הכסף יכול לסגור חוב ישירות
 function actPay(id){
   const x = state.debts.find(q=>q.id===id); if(!x) return;
-  confirmBox(`לסמן כשולם ולמחוק את החוב?<br><b>${esc(x.from)}</b> חייב ל<b>${esc(x.to)}</b> ${money(x.amount)}<br><span class="hint">מתאריך ${fmtDate(x.date)}</span>`, '✓ שולם', ()=>commit(d=>{
+  if(me !== x.to) return toast('רק מי שמקבל את הכסף יכול לסגור את החוב');
+  confirmBox(`לאשר שקיבלת את הכסף ולסגור את החוב?<br><b>${esc(x.from)}</b> חייב לך ${money(x.amount)}<br><span class="hint">מתאריך ${fmtDate(x.date)}</span>`, '✓ קיבלתי', ()=>commit(d=>{
     const k = d.debts.find(q=>q.id===id); if(!k) return 'החוב כבר לא קיים';
     d.debts = d.debts.filter(q=>q.id!==id);
-    d.transfers = d.transfers.filter(t=>t.debtId!==id);
-    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)})`);
-  }, 'החוב סומן כשולם'));
+    cleanup(d);
+    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)}) – אושר על ידי ${k.to}`);
+  }, 'החוב נסגר'));
+}
+// החייב מדווח ששילם – ממתין לאישור של מי שקיבל
+function actReportPaid(id){
+  const x = state.debts.find(q=>q.id===id); if(!x) return;
+  if(me !== x.from) return toast('רק מי שחייב יכול לדווח ששילם');
+  confirmBox(`לדווח ששילמת ל<b>${esc(x.to)}</b> ${money(x.amount)}?<br><span class="hint">החוב ייסגר רק אחרי ש${esc(x.to)} יאשר שקיבל.</span>`, '💸 שילמתי', ()=>commit(d=>{
+    const k = d.debts.find(q=>q.id===id); if(!k) return 'החוב כבר לא קיים';
+    if(d.payments.some(p=>p.debtId===id)) return 'כבר נשלח דיווח על החוב הזה';
+    d.payments.push({id:uid(), debtId:id, amount:k.amount, from:k.from, to:k.to, by:me, date:today()});
+    log(d, `${k.from} דיווח ששילם ל${k.to} ${money(k.amount)} – ממתין לאישור של ${k.to}`);
+  }, `נשלח ל${x.to} לאישור`));
+}
+function actConfirmPaid(pid){
+  commit(d=>{
+    const p = d.payments.find(q=>q.id===pid); if(!p) return 'הדיווח כבר לא קיים';
+    if(me !== p.to) return 'רק מי שקיבל את הכסף יכול לאשר';
+    const k = d.debts.find(q=>q.id===p.debtId); if(!k) return 'החוב כבר לא קיים';
+    d.debts = d.debts.filter(q=>q.id!==k.id);
+    cleanup(d);
+    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)}) – ${k.to} אישר שקיבל`);
+  }, 'אישרת – החוב נסגר');
+}
+function actRejectPaid(pid, cancel){
+  commit(d=>{
+    const p = d.payments.find(q=>q.id===pid); if(!p) return 'הדיווח כבר לא קיים';
+    d.payments = d.payments.filter(q=>q.id!==pid);
+    log(d, cancel ? `${p.from} ביטל את הדיווח על תשלום ${money(p.amount)} ל${p.to}` : `${p.to} סימן שלא קיבל את התשלום של ${p.from} (${money(p.amount)})`);
+  }, cancel ? 'הדיווח בוטל' : 'סימנת שלא קיבלת – החוב נשאר פתוח');
 }
 function actRequestTransfer(debtId){
   const x = state.debts.find(q=>q.id===debtId); if(!x) return;
@@ -259,8 +294,7 @@ function actApprove(tid){
       log(d, `${C} אישר: ${C} ישלם ל${B} ${money(t.amount)} במקום ${A}`);
     }
     d.transfers = d.transfers.filter(q=>q.id!==tid);
-    // בקשות אחרות על אותו חוב שכבר לא מתאימות
-    d.transfers = d.transfers.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && k.amount + 0.004 >= q.amount; });
+    cleanup(d);
   }, 'ההעברה אושרה');
 }
 function actReject(tid, cancel){
@@ -324,16 +358,23 @@ function val(id){ const e=document.getElementById(id); return e ? e.value : ''; 
 /* ===== תצוגה ===== */
 function debtHTML(x){
   const pend = state.transfers.filter(t=>t.debtId===x.id);
+  const pay = state.payments.find(p=>p.debtId===x.id);
   const mine = x.from===me || x.to===me;
+  let payBtns = '';
+  if(x.from===me) payBtns = pay
+    ? `<button class="b ghost" data-act="cancelPaid" data-id="${pay.id}">בטל דיווח</button>`
+    : `<button class="b ok" data-act="reportPaid" data-id="${x.id}">💸 שילמתי</button>`;
+  else if(x.to===me) payBtns = pay
+    ? `<button class="b ok" data-act="confirmPaid" data-id="${pay.id}">✓ אשר שקיבלתי</button><button class="b danger" data-act="rejectPaid" data-id="${pay.id}">לא קיבלתי</button>`
+    : `<button class="b ok" data-act="pay" data-id="${x.id}">✓ קיבלתי</button>`;
   return `<div class="debt">
     <div class="top"><div class="main"><b>${nm(x.from)}</b> ${x.from===me?'חייב':'חייב'} <b>${toName(x.to)}</b></div><div class="amt ${x.to===me?'pos':x.from===me?'neg':''}">${money(x.amount)}</div></div>
     <div class="sub hint">מתאריך ${fmtDate(x.date)} · ${ago(x.date)}</div>
     ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
+    ${pay?`<div class="sub" style="color:var(--gold)">💸 ${esc(x.from)} דיווח ששילם (${fmtDate(pay.date)}) – ממתין לאישור של ${esc(x.to)}</div>`:''}
     ${pend.map(t=>`<div class="sub" style="color:var(--gold)">⏳ ממתין לאישור של ${esc(t.newPerson)} להעברת ${money(t.amount)}</div>`).join('')}
-    <div class="acts">
-      <button class="b ok" data-act="pay" data-id="${x.id}">✓ שולם</button>
-      ${mine?`<button class="b ghost" data-act="transfer" data-id="${x.id}">⇄ העבר חוב</button>`:''}
-    </div></div>`;
+    ${mine?`<div class="acts">${payBtns}${pay?'':`<button class="b ghost" data-act="transfer" data-id="${x.id}">⇄ העבר חוב</button>`}</div>`:''}
+    </div>`;
 }
 function reqText(t){
   const X=esc(t.from), A=esc(t.to), P=t.newPerson===me?'אתה':esc(t.newPerson);
@@ -348,6 +389,7 @@ function viewMine(){
   const net = r2(owedToMe - iOwe);
   const incoming = state.transfers.filter(t=>t.newPerson===me);
   const outgoing = state.transfers.filter(t=>t.requestedBy===me);
+  const payIn = state.payments.filter(p=>p.to===me);
   const people = state.players.filter(p=>p!==me).map(p=>({p, n:r2(sumOwed(p,me)-sumOwed(me,p))})).filter(o=>Math.abs(o.n)>0.004).sort((a,b)=>b.n-a.n);
   const myDebts = state.debts.filter(x=>x.from===me||x.to===me).sort((a,b)=>a.date.localeCompare(b.date));
   return `
@@ -356,6 +398,8 @@ function viewMine(){
     <div class="stat"><div class="l">אני חייב</div><div class="v neg">${money(iOwe)}</div></div>
     <div class="stat net"><div class="l">מאזן כולל</div><div class="v ${net>0?'pos':net<0?'neg':'zero'}">${net>0?'+':''}${money(net)}</div></div>
   </div>
+  ${payIn.length?`<div class="card"><h2>💸 האם קיבלת את הכסף?</h2>${payIn.map(p=>{const k=state.debts.find(z=>z.id===p.debtId);return `<div class="req"><div style="line-height:1.6"><b>${esc(p.from)}</b> מדווח ששילם לך <b>${money(p.amount)}</b></div><div class="hint">${k?'חוב מתאריך '+fmtDate(k.date)+' · ':''}דווח ב-${fmtDate(p.date)}</div>
+     <div class="acts"><button class="b ok" data-act="confirmPaid" data-id="${p.id}">✓ כן, קיבלתי</button><button class="b danger" data-act="rejectPaid" data-id="${p.id}">לא קיבלתי</button></div></div>`}).join('')}</div>`:''}
   ${incoming.length?`<div class="card"><h2>🔔 ממתין לאישור שלך</h2>${incoming.map(t=>`<div class="req"><div class="hint" style="color:var(--txt)">${esc(t.requestedBy)} מבקש להעביר חוב:</div><div style="margin-top:6px;line-height:1.6">${reqText(t)}</div>
      <div class="acts"><button class="b ok" data-act="approve" data-id="${t.id}">אשר</button><button class="b danger" data-act="reject" data-id="${t.id}">דחה</button></div></div>`).join('')}</div>`:''}
   ${outgoing.length?`<div class="card"><h2>בקשות ששלחתי</h2>${outgoing.map(t=>`<div class="req"><div style="line-height:1.6">${reqText(t)}</div><div class="hint">ממתין ל${esc(t.newPerson)} · ${fmtDate(t.date)}</div>
@@ -424,7 +468,7 @@ function render(){
   who.style.display = state.players.length ? '' : 'none';
   who.textContent = me ? '👤 ' + me : 'מי אני?';
 
-  const pendingMe = state.transfers.filter(t=>t.newPerson===me).length;
+  const pendingMe = state.transfers.filter(t=>t.newPerson===me).length + state.payments.filter(p=>p.to===me).length;
   const tabs = me
     ? [['mine','שלי',pendingMe],['all','כל החובות'],['add','➕ חוב חדש'],['settle','סגירת חשבון'],['players','שחקנים'],['history','היסטוריה']]
     : [['players','שחקנים'],['all','כל החובות'],['history','היסטוריה']];
@@ -457,6 +501,10 @@ document.addEventListener('click', e=>{
   else if(a==='addDebt') actAddDebt();
   else if(a==='quick'){ const k=el.dataset.k; document.getElementById(k==='iOwe'?'fFrom':'fTo').value=me; const o=document.getElementById(k==='iOwe'?'fTo':'fFrom'); if(o.value===me) o.value=''; }
   else if(a==='pay') actPay(id);
+  else if(a==='reportPaid') actReportPaid(id);
+  else if(a==='confirmPaid') actConfirmPaid(id);
+  else if(a==='rejectPaid') actRejectPaid(id,false);
+  else if(a==='cancelPaid') actRejectPaid(id,true);
   else if(a==='transfer') transferModal(id);
   else if(a==='sendTransfer') actRequestTransfer(id);
   else if(a==='approve') actApprove(id);

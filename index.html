@@ -218,39 +218,74 @@ function actAddDebt(){
 // ניקוי בקשות שכבר לא מתאימות לחובות הקיימים
 function cleanup(d){
   d.transfers = d.transfers.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && k.amount + 0.004 >= q.amount; });
-  d.payments = d.payments.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && Math.abs(k.amount - q.amount) < 0.005; });
+  d.payments = d.payments.filter(q=>{ const k=d.debts.find(z=>z.id===q.debtId); return k && k.amount + 0.004 >= q.amount; });
 }
-// רק מי שמקבל את הכסף יכול לסגור חוב ישירות
+// מוריד סכום ששולם מהחוב (מלא או חלקי)
+function applyPayment(d, k, amt, how){
+  amt = r2(Math.min(amt, k.amount));
+  k.orig = k.orig || k.amount;
+  k.amount = r2(k.amount - amt);
+  k.paid = r2((k.paid||0) + amt);
+  const closed = k.amount <= 0.004;
+  if(closed) d.debts = d.debts.filter(q=>q.id!==k.id);
+  cleanup(d);
+  log(d, closed
+    ? `שולם במלואו: ${k.from} שילם ל${k.to} ${money(amt)} – החוב מתאריך ${fmtDate(k.date)} נסגר (${how})`
+    : `תשלום חלקי: ${k.from} שילם ל${k.to} ${money(amt)} – נשארו ${money(k.amount)} (${how})`);
+  return closed;
+}
+// חלון לבחירת סכום התשלום
+let payCb = null;
+function payModal(x, title, btnText, hint, cb){
+  payCb = cb;
+  openModal(`<h3>${title}</h3>
+    <div class="hint"><b>${esc(x.from)}</b> חייב ל<b>${esc(x.to)}</b> ${money(x.amount)} · מתאריך ${fmtDate(x.date)}</div>
+    <label>כמה שולם? (₪)</label>
+    <input id="payAmt" type="number" inputmode="decimal" min="1" max="${x.amount}" value="${x.amount}">
+    <div class="acts">
+      <button class="b ghost" data-act="payQuick" data-v="${x.amount}">כל החוב</button>
+      <button class="b ghost" data-act="payQuick" data-v="${r2(x.amount/2)}">חצי</button>
+    </div>
+    <p class="hint">${hint}</p>
+    <div class="grid2" style="margin-top:12px"><button class="b ok full" data-act="payGo" data-max="${x.amount}">${btnText}</button><button class="b ghost full" data-act="close">ביטול</button></div>`);
+}
+function payGo(max){
+  const amt = r2(parseFloat(val('payAmt')));
+  if(!(amt > 0)) return toast('סכום לא תקין');
+  if(amt > max + 0.004) return toast('הסכום גדול מהחוב');
+  const cb = payCb; payCb = null; closeModal(); if(cb) cb(amt);
+}
+// מי שמקבל את הכסף יכול לסמן ישירות שקיבל (הכול או חלק)
 function actPay(id){
   const x = state.debts.find(q=>q.id===id); if(!x) return;
-  if(me !== x.to) return toast('רק מי שמקבל את הכסף יכול לסגור את החוב');
-  confirmBox(`לאשר שקיבלת את הכסף ולסגור את החוב?<br><b>${esc(x.from)}</b> חייב לך ${money(x.amount)}<br><span class="hint">מתאריך ${fmtDate(x.date)}</span>`, '✓ קיבלתי', ()=>commit(d=>{
+  if(me !== x.to) return toast('רק מי שמקבל את הכסף יכול לסמן שקיבל');
+  payModal(x, 'קיבלתי תשלום', '✓ קיבלתי', 'אם שולם רק חלק – החוב יירד בסכום הזה וימשיך להיות פתוח על היתרה.', amt=>commit(d=>{
     const k = d.debts.find(q=>q.id===id); if(!k) return 'החוב כבר לא קיים';
-    d.debts = d.debts.filter(q=>q.id!==id);
-    cleanup(d);
-    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)}) – אושר על ידי ${k.to}`);
-  }, 'החוב נסגר'));
+    applyPayment(d, k, amt, `אושר על ידי ${k.to}`);
+  }, amt + 0.004 >= x.amount ? 'החוב נסגר' : `החוב ירד – נשארו ${money(x.amount - amt)}`));
 }
-// החייב מדווח ששילם – ממתין לאישור של מי שקיבל
+// החייב מדווח ששילם (הכול או חלק) – ממתין לאישור של מי שקיבל
 function actReportPaid(id){
   const x = state.debts.find(q=>q.id===id); if(!x) return;
   if(me !== x.from) return toast('רק מי שחייב יכול לדווח ששילם');
-  confirmBox(`לדווח ששילמת ל<b>${esc(x.to)}</b> ${money(x.amount)}?<br><span class="hint">החוב ייסגר רק אחרי ש${esc(x.to)} יאשר שקיבל.</span>`, '💸 שילמתי', ()=>commit(d=>{
+  payModal(x, 'דיווח על תשלום', '💸 שלח לאישור', `החוב יירד רק אחרי ש${esc(x.to)} יאשר שקיבל.`, amt=>commit(d=>{
     const k = d.debts.find(q=>q.id===id); if(!k) return 'החוב כבר לא קיים';
     if(d.payments.some(p=>p.debtId===id)) return 'כבר נשלח דיווח על החוב הזה';
-    d.payments.push({id:uid(), debtId:id, amount:k.amount, from:k.from, to:k.to, by:me, date:today()});
-    log(d, `${k.from} דיווח ששילם ל${k.to} ${money(k.amount)} – ממתין לאישור של ${k.to}`);
+    d.payments.push({id:uid(), debtId:id, amount:amt, from:k.from, to:k.to, by:me, date:today()});
+    log(d, `${k.from} דיווח ששילם ל${k.to} ${money(amt)}${amt < k.amount ? ' (חלק מ-'+money(k.amount)+')' : ''} – ממתין לאישור של ${k.to}`);
   }, `נשלח ל${x.to} לאישור`));
 }
 function actConfirmPaid(pid){
+  const p0 = state.payments.find(q=>q.id===pid);
+  const k0 = p0 && state.debts.find(q=>q.id===p0.debtId);
+  const full = k0 && p0.amount + 0.004 >= k0.amount;
   commit(d=>{
     const p = d.payments.find(q=>q.id===pid); if(!p) return 'הדיווח כבר לא קיים';
     if(me !== p.to) return 'רק מי שקיבל את הכסף יכול לאשר';
     const k = d.debts.find(q=>q.id===p.debtId); if(!k) return 'החוב כבר לא קיים';
-    d.debts = d.debts.filter(q=>q.id!==k.id);
-    cleanup(d);
-    log(d, `שולם: ${k.from} שילם ל${k.to} ${money(k.amount)} (חוב מתאריך ${fmtDate(k.date)}) – ${k.to} אישר שקיבל`);
-  }, 'אישרת – החוב נסגר');
+    d.payments = d.payments.filter(q=>q.id!==pid);
+    applyPayment(d, k, p.amount, `${k.to} אישר שקיבל`);
+  }, full ? 'אישרת – החוב נסגר' : 'אישרת – החוב ירד');
 }
 function actRejectPaid(pid, cancel){
   commit(d=>{
@@ -371,7 +406,8 @@ function debtHTML(x){
     <div class="top"><div class="main"><b>${nm(x.from)}</b> ${x.from===me?'חייב':'חייב'} <b>${toName(x.to)}</b></div><div class="amt ${x.to===me?'pos':x.from===me?'neg':''}">${money(x.amount)}</div></div>
     <div class="sub hint">מתאריך ${fmtDate(x.date)} · ${ago(x.date)}</div>
     ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
-    ${pay?`<div class="sub" style="color:var(--gold)">💸 ${esc(x.from)} דיווח ששילם (${fmtDate(pay.date)}) – ממתין לאישור של ${esc(x.to)}</div>`:''}
+    ${x.paid?`<div class="sub" style="color:var(--green)">שולמו כבר ${money(x.paid)} מתוך ${money(x.orig)}</div>`:''}
+    ${pay?`<div class="sub" style="color:var(--gold)">💸 ${esc(x.from)} דיווח ששילם ${money(pay.amount)} (${fmtDate(pay.date)}) – ממתין לאישור של ${esc(x.to)}</div>`:''}
     ${pend.map(t=>`<div class="sub" style="color:var(--gold)">⏳ ממתין לאישור של ${esc(t.newPerson)} להעברת ${money(t.amount)}</div>`).join('')}
     ${mine?`<div class="acts">${payBtns}${pay?'':`<button class="b ghost" data-act="transfer" data-id="${x.id}">⇄ העבר חוב</button>`}</div>`:''}
     </div>`;
@@ -398,7 +434,7 @@ function viewMine(){
     <div class="stat"><div class="l">אני חייב</div><div class="v neg">${money(iOwe)}</div></div>
     <div class="stat net"><div class="l">מאזן כולל</div><div class="v ${net>0?'pos':net<0?'neg':'zero'}">${net>0?'+':''}${money(net)}</div></div>
   </div>
-  ${payIn.length?`<div class="card"><h2>💸 האם קיבלת את הכסף?</h2>${payIn.map(p=>{const k=state.debts.find(z=>z.id===p.debtId);return `<div class="req"><div style="line-height:1.6"><b>${esc(p.from)}</b> מדווח ששילם לך <b>${money(p.amount)}</b></div><div class="hint">${k?'חוב מתאריך '+fmtDate(k.date)+' · ':''}דווח ב-${fmtDate(p.date)}</div>
+  ${payIn.length?`<div class="card"><h2>💸 האם קיבלת את הכסף?</h2>${payIn.map(p=>{const k=state.debts.find(z=>z.id===p.debtId);return `<div class="req"><div style="line-height:1.6"><b>${esc(p.from)}</b> מדווח ששילם לך <b>${money(p.amount)}</b>${k && p.amount < k.amount - 0.004 ? ` <span class="hint">(מתוך ${money(k.amount)} – יישארו ${money(k.amount-p.amount)})</span>` : ''}</div><div class="hint">${k?'חוב מתאריך '+fmtDate(k.date)+' · ':''}דווח ב-${fmtDate(p.date)}</div>
      <div class="acts"><button class="b ok" data-act="confirmPaid" data-id="${p.id}">✓ כן, קיבלתי</button><button class="b danger" data-act="rejectPaid" data-id="${p.id}">לא קיבלתי</button></div></div>`}).join('')}</div>`:''}
   ${incoming.length?`<div class="card"><h2>🔔 ממתין לאישור שלך</h2>${incoming.map(t=>`<div class="req"><div class="hint" style="color:var(--txt)">${esc(t.requestedBy)} מבקש להעביר חוב:</div><div style="margin-top:6px;line-height:1.6">${reqText(t)}</div>
      <div class="acts"><button class="b ok" data-act="approve" data-id="${t.id}">אשר</button><button class="b danger" data-act="reject" data-id="${t.id}">דחה</button></div></div>`).join('')}</div>`:''}
@@ -502,6 +538,8 @@ document.addEventListener('click', e=>{
   else if(a==='quick'){ const k=el.dataset.k; document.getElementById(k==='iOwe'?'fFrom':'fTo').value=me; const o=document.getElementById(k==='iOwe'?'fTo':'fFrom'); if(o.value===me) o.value=''; }
   else if(a==='pay') actPay(id);
   else if(a==='reportPaid') actReportPaid(id);
+  else if(a==='payQuick'){ document.getElementById('payAmt').value = el.dataset.v; }
+  else if(a==='payGo') payGo(parseFloat(el.dataset.max));
   else if(a==='confirmPaid') actConfirmPaid(id);
   else if(a==='rejectPaid') actRejectPaid(id,false);
   else if(a==='cancelPaid') actRejectPaid(id,true);
